@@ -35,24 +35,32 @@ def run_demo():
     print(f"\nTotal sentences: {len(sentences)}")
 
 
+# reads a text file, prints the sentences, saves them as json if an output path is given
 def process_file(input_filepath: str, output_json_path: str = None) -> List[str]:
     with open(input_filepath, 'r', encoding='utf-8') as f:
         text = f.read()
 
     sentences = split_sentences_baseline(text)
 
+    print("BASELINE SEGMENTED SENTENCES")
+    for idx, sentence in enumerate(sentences, 1):
+        print(f"[{idx:02d}] {sentence}")
+    print(f"\nTotal sentences: {len(sentences)}")
+
     if output_json_path:
         with open(output_json_path, 'w', encoding='utf-8') as f:
-            json.dump({"sentences": sentences}, f, indent=2)
+            json.dump({"sentences": sentences}, f, indent=2, ensure_ascii=False)
         print(f"Saved {len(sentences)} sentences to {output_json_path}")
 
     return sentences
 
 
+# run python "file.py" input.txt [output.json]
+# if no arguments, run demo
 if __name__ == "__main__":
     if len(sys.argv) > 1:
         input_file = sys.argv[1]
-        output_file = sys.argv[2] if len(sys.argv) > 2 else "baseline_output.json"
+        output_file = sys.argv[2] if len(sys.argv) > 2 else None
         process_file(input_file, output_file)
     else:
         run_demo()
