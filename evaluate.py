@@ -18,7 +18,9 @@ reports precision, recall and F1 for:
      candidate regex with no rules,
      rules added one at a time (cumulative),
      every rule left out in turn (leave-one-out),
-     all rules
+     all rules,
+     NLTK Punkt
+     spaCy
 """
 
 # TAGS
@@ -93,7 +95,30 @@ def build_systems() -> Dict[str, Callable[[str], List[int]]]:
         systems[f"all minus {r}"] = lambda t, rs=rs: boundaries(t, rs)
 
     systems["ALL RULES"] = lambda t: boundaries(t, RULES)
+    systems.update(optional_systems())
     return systems
+
+# punkt and spaCy are only scored if their libraries (and the spaCy model) are installed
+def optional_systems() -> Dict[str, Callable[[str], List[int]]]:
+    extra = {}
+
+    try:
+        from punkt_splitter import punkt_boundaries, ensure_data
+        ensure_data()
+        extra["punkt"] = punkt_boundaries
+    except ImportError:
+        print("skipping punkt (pip install nltk)")
+
+    try:
+        from spacy_splitter import spacy_boundaries, get_nlp
+        get_nlp()
+        extra["spacy"] = spacy_boundaries
+    except ImportError:
+        print("skipping spacy (pip install spacy)")
+    except SystemExit as e:
+        print(f"skipping spacy: {e.code}")
+
+    return extra
 
 
 # EVALUATION
@@ -161,22 +186,32 @@ def demo():
 
 
 # reads the parquet and scores every system on it
-def process_file(parquet_path: str, max_rows: int = None):
+def process_file(parquet_path: str, max_rows: int = None, half: str = None):
     import pandas as pd
 
     df = pd.read_parquet(parquet_path)
+    mid = len(df) // 2
+    if half == "second":
+        df = df.iloc[mid:]
+    elif half == "first":
+        df = df.iloc[:mid]
     if max_rows:
         df = df.head(max_rows)
 
     evaluate(list(zip(df["input"], df["output"])), build_systems(), dump_errors_for="ALL RULES")
 
 
-# run python "file.py" dataset.parquet [max_rows]
+# run python evaluate.py dataset.parquet [max_rows] [first|second]
 # if no arguments, run demo
 if __name__ == "__main__":
     if len(sys.argv) > 1:
         parquet_file = sys.argv[1]
-        max_rows = int(sys.argv[2]) if len(sys.argv) > 2 else None
-        process_file(parquet_file, max_rows)
+        max_rows, half = None, None
+        for arg in sys.argv[2:]:
+            if arg in ("first", "second"):
+                half = arg
+            else:
+                max_rows = int(arg)
+        process_file(parquet_file, max_rows, half)
     else:
         demo()
